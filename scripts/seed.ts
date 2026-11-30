@@ -1,32 +1,86 @@
 // Seed script — populates the 110-module catalog, column definitions,
-// five sample users (one per role), and sample rows for the five seeded
-// entities. Run with: `bun run prisma:seed` or `npx tsx scripts/seed.ts`.
+// five sample users (one per role) with login passwords, and sample rows
+// for the five seeded entities. Run with: `bun run prisma:seed` or
+// `npx tsx scripts/seed.ts`.
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { MODULES } from "../src/lib/modules-registry";
 import { getColumnsForModule } from "../src/lib/columns-registry";
 
 const db = new PrismaClient();
 
+// Demo login passwords. All seed users share the same password so the
+// dev environment is easy to test as different roles. Documented in the
+// README. CHANGE THESE in production.
+const DEMO_PASSWORD_HASH = bcrypt.hashSync("office-erp-demo", 10);
+
 async function main() {
   console.log("Seeding Office ERP...");
 
-  // ---- Users (one per role) -------------------------------------------------
+  // ---- Users (one per role, with login passwords) --------------------------
+  // NOTE: emails match seeded employees so attendance/leave auto-link works.
+  // - Sara Begum (EMP-005) → SUPER_ADMIN
+  // - Farhan Ahmed (EMP-004) → FINANCE
+  // - Maya Khan (EMP-002) → HR
+  // - Tahsin Alam (EMP-003) → PM
+  // - Arnob Rahman (EMP-001) → DEVELOPER
+  // - Client Guest → GUEST (no employee link)
   const users = [
-    { email: "founder@office-erp.test",   name: "Sara Founder",   role: "SUPER_ADMIN" },
-    { email: "finance@office-erp.test",   name: "Farhan Accounts", role: "FINANCE" },
-    { email: "hr@office-erp.test",         name: "Maya HR",         role: "HR" },
-    { email: "pm@office-erp.test",         name: "Tahsin PM",       role: "PM" },
-    { email: "dev@office-erp.test",        name: "Arnob Dev",       role: "DEVELOPER" },
-    { email: "guest@office-erp.test",      name: "Client Guest",    role: "GUEST" },
+    { email: "sara@office-erp.test",     name: "Sara Begum",      role: "SUPER_ADMIN" },
+    { email: "farhan@office-erp.test",   name: "Farhan Ahmed",   role: "FINANCE" },
+    { email: "maya@office-erp.test",     name: "Maya Khan",       role: "HR" },
+    { email: "tahsin@office-erp.test",   name: "Tahsin Alam",     role: "PM" },
+    { email: "arnob@office-erp.test",    name: "Arnob Rahman",   role: "DEVELOPER" },
+    { email: "guest@office-erp.test",   name: "Client Guest",   role: "GUEST" },
   ];
   for (const u of users) {
     await db.user.upsert({
       where: { email: u.email },
-      update: { name: u.name, role: u.role },
-      create: { email: u.email, name: u.name, role: u.role },
+      update: { name: u.name, role: u.role, passwordHash: DEMO_PASSWORD_HASH },
+      create: { email: u.email, name: u.name, role: u.role, passwordHash: DEMO_PASSWORD_HASH },
     });
   }
-  console.log("  + " + users.length + " users");
+  console.log("  + " + users.length + " users (password: 'office-erp-demo')");
+
+  // ---- Leave types (office policy defaults) -------------------------------
+  const leaveTypes = [
+    { key: "casual",   name: "Casual Leave",   color: "blue",    defaultAnnualAllowance: 10, carryForward: true,  encashable: false, requiresDoc: false },
+    { key: "sick",     name: "Sick Leave",     color: "rose",    defaultAnnualAllowance: 12, carryForward: false, encashable: false, requiresDoc: true  },
+    { key: "annual",   name: "Annual Leave",   color: "emerald", defaultAnnualAllowance: 20, carryForward: true,  encashable: true,  requiresDoc: false },
+    { key: "unpaid",   name: "Unpaid Leave",   color: "slate",   defaultAnnualAllowance: 0,  carryForward: false, encashable: false, requiresDoc: false },
+    { key: "maternity",name: "Maternity Leave",color: "violet",  defaultAnnualAllowance: 84, carryForward: false, encashable: false, requiresDoc: true  },
+    { key: "paternity",name: "Paternity Leave",color: "amber",  defaultAnnualAllowance: 5,  carryForward: false, encashable: false, requiresDoc: false },
+  ];
+  for (const lt of leaveTypes) {
+    await db.leaveType.upsert({
+      where: { key: lt.key },
+      update: { name: lt.name, color: lt.color, defaultAnnualAllowance: lt.defaultAnnualAllowance, carryForward: lt.carryForward, encashable: lt.encashable, requiresDoc: lt.requiresDoc },
+      create: lt,
+    });
+  }
+  console.log("  + " + leaveTypes.length + " leave types");
+
+  // ---- Public holidays for the current year -------------------------------
+  const year = new Date().getFullYear();
+  const holidays = [
+    { date: `${year}-01-01`, name: "New Year's Day" },
+    { date: `${year}-02-21`, name: "International Mother Language Day" },
+    { date: `${year}-03-17`, name: "Sheikh Mujib's Birthday" },
+    { date: `${year}-03-26`, name: "Independence Day" },
+    { date: `${year}-04-14`, name: "Bengali New Year" },
+    { date: `${year}-05-01`, name: "May Day" },
+    { date: `${year}-08-15`, name: "National Mourning Day" },
+    { date: `${year}-12-16`, name: "Victory Day" },
+    { date: `${year}-12-25`, name: "Christmas Day" },
+  ];
+  for (const h of holidays) {
+    await db.holiday.upsert({
+      where: { holidayDate: new Date(h.date) },
+      update: { name: h.name },
+      create: { holidayDate: new Date(h.date), name: h.name, type: "PUBLIC" },
+    });
+  }
+  console.log("  + " + holidays.length + " public holidays for " + year);
 
   // ---- Modules + column definitions ----------------------------------------
   for (const m of MODULES) {
