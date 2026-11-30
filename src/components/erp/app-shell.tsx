@@ -34,6 +34,7 @@ import { CommandPalette } from "@/components/erp/command-palette";
 import { AttendanceView } from "@/components/erp/attendance-view";
 import { LeaveView } from "@/components/erp/leave-view";
 import { HolidaysView } from "@/components/erp/holidays-view";
+import { PermissionsView } from "@/components/erp/permissions-view";
 import type { DomainMeta, ModuleMeta } from "@/lib/types";
 
 const DOMAIN_ICONS: Record<number, LucideIcon> = {
@@ -177,6 +178,12 @@ export function AppShell({ selected, onSelect }: Props) {
               <Search className="h-3.5 w-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input placeholder="Find a module…" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 pl-7 text-xs" />
             </div>
+            {/* My Permissions quick link — visible to all users */}
+            <button type="button" onClick={() => onSelect("permission_matrix")} className="mt-2 w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] text-muted-foreground hover:bg-muted/60 hover:text-foreground transition">
+              <ShieldCheck className="size-3" />
+              <span className="flex-1 text-left">My role: {userRole}</span>
+              <span className="text-[9px] uppercase">View permissions →</span>
+            </button>
           </div>
           <ScrollArea className="flex-1">
             <nav className="p-2">
@@ -213,6 +220,9 @@ export function AppShell({ selected, onSelect }: Props) {
                                   <span className="truncate flex-1">{m.name}</span>
                                   {m.seeded && <span className={cn("text-[9px] px-1 rounded-full font-medium uppercase", active ? "bg-primary-foreground/20" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300")}>seed</span>}
                                   {m.kind === "audit_log" && <span className={cn("text-[9px] px-1 rounded-full font-medium uppercase", active ? "bg-primary-foreground/20" : "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300")}>audit</span>}
+                                  {m.kind === "permission_matrix" && <span className={cn("text-[9px] px-1 rounded-full font-medium uppercase", active ? "bg-primary-foreground/20" : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300")}>rbac</span>}
+                                  {(m.key === "leave_requests" || m.key === "timesheet_approval" || m.key === "expense_approval") && perms[m.key]?.update === true && <span className={cn("text-[9px] px-1 rounded-full font-medium uppercase", active ? "bg-primary-foreground/20" : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300")}>approve</span>}
+                                  {m.key === "bulk_io" && <span className={cn("text-[9px] px-1 rounded-full font-medium uppercase", active ? "bg-primary-foreground/20" : "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300")}>io</span>}
                                 </button>
                               </li>
                             );
@@ -244,6 +254,7 @@ export function AppShell({ selected, onSelect }: Props) {
               if (mod?.kind === "leave") return <LeaveView showQueue={mod.key === "leave_requests"} />;
               if (mod?.kind === "leave_balance") return <LeaveView showQueue={false} />;
               if (mod?.kind === "holidays") return <HolidaysView />;
+              if (mod?.kind === "permission_matrix") return <PermissionsView showFullMatrix={true} />;
               return <ModuleListPage key={selected} moduleKey={selected} />;
             })()
           ) : (
