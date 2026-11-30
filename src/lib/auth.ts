@@ -19,7 +19,6 @@
 
 import bcrypt from "bcryptjs";
 import { TOTP, generateSecret, generateURI } from "otplib";
-import { db } from "@/lib/db";
 
 export {
   SESSION_COOKIE_NAME,
