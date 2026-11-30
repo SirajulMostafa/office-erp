@@ -316,6 +316,23 @@ export function usePermissionsMatrix() {
   });
 }
 
+/// Returns the full role × module permission matrix for all 6 roles.
+/// Only SUPER_ADMIN can access this — the API returns 403 for other roles.
+export function useFullPermissionsMatrix() {
+  return useQuery({
+    queryKey: ["permissions-full-matrix"],
+    queryFn: async () => {
+      const r = await fetch(`/api/permissions?full=1`);
+      return json(r) as Promise<{
+        role: string;
+        matrix: Record<string, PermissionRow>;
+        fullMatrix: Record<string, Record<string, PermissionRow>>;
+      }>;
+    },
+    staleTime: 60_000,
+  });
+}
+
 // ---- Dashboard ------------------------------------------------------------
 
 export interface DashboardData {
