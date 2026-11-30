@@ -25,7 +25,7 @@ export interface ModuleMeta {
    * rather than the generic <DynamicDataTable>. The shell switches on this
    * to render the matching panel. Defaults to "table" (the generic list).
    */
-  kind?: "table" | "audit_log";
+  kind?: "table" | "audit_log" | "attendance" | "attendance_summary" | "leave" | "leave_balance" | "holidays";
 }
 
 export const DOMAINS: { index: number; name: string; icon: string }[] = [
@@ -82,18 +82,18 @@ export const MODULES: ModuleMeta[] = [
   { key: "hiring_forecast",      name: "Hiring Need Forecast (Skill Gap)",   domain: "Team Capacity & Resources", domainIndex: 3, description: "Skill-gap-triggered hiring needs.",                          icon: "TrendingUp",      sortOrder: 32, seeded: false },
 
   // ── Domain 4: Time, Attendance & Leave (12) ──────────────────────────
-  { key: "attendance",           name: "Daily Office / Remote Check-In & Out", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Daily check-in/out.",                                         icon: "DoorOpen",        sortOrder: 33, seeded: false },
-  { key: "late_arrivals",        name: "Late Arrival & Early Departure",     domain: "Time, Attendance & Leave", domainIndex: 4, description: "Late-in / early-out tracker.",                                icon: "TimerReset",      sortOrder: 34, seeded: false },
-  { key: "wfh_requests",         name: "Work-From-Home Request & Approval",  domain: "Time, Attendance & Leave", domainIndex: 4, description: "WFH requests.",                                               icon: "Home",           sortOrder: 35, seeded: false },
-  { key: "leave_policy",         name: "Leave Policy & Annual Accrual",      domain: "Time, Attendance & Leave", domainIndex: 4, description: "Casual / Sick / Annual leave balances.",                     icon: "CalendarOff",     sortOrder: 36, seeded: false },
-  { key: "leave_requests",      name: "Leave Application & Approval Queue", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Leave approval queue.",                                       icon: "CalendarCheck",  sortOrder: 37, seeded: false },
-  { key: "holidays",              name: "Team Absence & Public Holiday Calendar", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Holidays and team absences.",                              icon: "CalendarHeart",  sortOrder: 38, seeded: false },
+  { key: "attendance",           name: "Daily Office / Remote Check-In & Out", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Daily check-in/out.",                                         icon: "DoorOpen",        sortOrder: 33, seeded: false, kind: "attendance" },
+  { key: "late_arrivals",        name: "Late Arrival & Early Departure",     domain: "Time, Attendance & Leave", domainIndex: 4, description: "Late-in / early-out tracker.",                                icon: "TimerReset",      sortOrder: 34, seeded: false, kind: "attendance_summary" },
+  { key: "wfh_requests",         name: "Work-From-Home Request & Approval",  domain: "Time, Attendance & Leave", domainIndex: 4, description: "WFH requests.",                                               icon: "Home",           sortOrder: 35, seeded: false, kind: "leave" },
+  { key: "leave_policy",         name: "Leave Policy & Annual Accrual",      domain: "Time, Attendance & Leave", domainIndex: 4, description: "Casual / Sick / Annual leave balances.",                     icon: "CalendarOff",     sortOrder: 36, seeded: false, kind: "leave_balance" },
+  { key: "leave_requests",      name: "Leave Application & Approval Queue", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Leave approval queue.",                                       icon: "CalendarCheck",  sortOrder: 37, seeded: false, kind: "leave" },
+  { key: "holidays",              name: "Team Absence & Public Holiday Calendar", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Holidays and team absences.",                              icon: "CalendarHeart",  sortOrder: 38, seeded: false, kind: "holidays" },
   { key: "timers",                name: "Task-Level Start/Stop Time Timer",   domain: "Time, Attendance & Leave", domainIndex: 4, description: "Per-task running timers.",                                  icon: "Timer",           sortOrder: 39, seeded: false },
   { key: "timesheets",            name: "Weekly Timesheet Entry Grid",        domain: "Time, Attendance & Leave", domainIndex: 4, description: "Billable / non-billable weekly grid.",                       icon: "TableProperties", sortOrder: 40, seeded: true  },
   { key: "timesheet_approval",  name: "Timesheet Submission & Manager Approval", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Submitted timesheets awaiting approval.",                icon: "ClipboardCheck",  sortOrder: 41, seeded: false },
   { key: "missing_timesheets",  name: "Missing Timesheet Automated Reminders", domain: "Time, Attendance & Leave", domainIndex: 4, description: "Reminder queue for missing timesheets.",                icon: "BellRing",        sortOrder: 42, seeded: false },
-  { key: "overtime",              name: "Overtime & Weekend Work Log",        domain: "Time, Attendance & Leave", domainIndex: 4, description: "OT and weekend log.",                                          icon: "Moon",           sortOrder: 43, seeded: false },
-  { key: "monthly_attendance",  name: "Monthly Attendance Summary",         domain: "Time, Attendance & Leave", domainIndex: 4, description: "Feeds payroll directly.",                                     icon: "CalendarClock",  sortOrder: 44, seeded: false },
+  { key: "overtime",              name: "Overtime & Weekend Work Log",        domain: "Time, Attendance & Leave", domainIndex: 4, description: "OT and weekend log.",                                          icon: "Moon",           sortOrder: 43, seeded: false, kind: "attendance_summary" },
+  { key: "monthly_attendance",  name: "Monthly Attendance Summary",         domain: "Time, Attendance & Leave", domainIndex: 4, description: "Feeds payroll directly.",                                     icon: "CalendarClock",  sortOrder: 44, seeded: false, kind: "attendance_summary" },
 
   // ── Domain 5: Invoicing, Expenses & Finance (16) ─────────────────────
   { key: "tm_invoices",          name: "Time & Materials Invoice Generator",  domain: "Invoicing, Expenses & Finance", domainIndex: 5, description: "T&M invoices from approved timesheets.",                icon: "Receipt",        sortOrder: 45, seeded: false },
