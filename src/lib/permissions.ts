@@ -79,6 +79,14 @@ const WRITE_OVERRIDES: Record<string, Partial<Record<Role, boolean>>> = {
   audit_trail: { SUPER_ADMIN: false, FINANCE: false, HR: false, PM: false, DEVELOPER: false, GUEST: false },
   // CEO dashboard is read-only.
   ceo_dashboard: { SUPER_ADMIN: false, FINANCE: false, HR: false, PM: false, DEVELOPER: false, GUEST: false },
+  // Attendance: everyone clocks in/out (own); managers / HR / Super can read
+  // team summaries; leave-types + holidays are HR/Super only.
+  attendance: { FINANCE: false, HR: true, PM: true, DEVELOPER: true, GUEST: false, SUPER_ADMIN: true },
+  monthly_attendance: { FINANCE: true, HR: true, PM: true, DEVELOPER: false, GUEST: false, SUPER_ADMIN: true },
+  leave_requests: { FINANCE: false, HR: true, PM: true, DEVELOPER: false, GUEST: false, SUPER_ADMIN: true },
+  leave_policy: { FINANCE: false, HR: true, PM: true, DEVELOPER: false, GUEST: false, SUPER_ADMIN: true },
+  leave_types: { FINANCE: false, HR: true, PM: false, DEVELOPER: false, GUEST: false, SUPER_ADMIN: true },
+  holidays: { FINANCE: false, HR: true, PM: false, DEVELOPER: false, GUEST: false, SUPER_ADMIN: true },
 };
 
 // Delete overrides — separate from write so we can let a role update without
@@ -86,6 +94,10 @@ const WRITE_OVERRIDES: Record<string, Partial<Record<Role, boolean>>> = {
 const DELETE_OVERRIDES: Record<string, Partial<Record<Role, boolean>>> = {
   // Developers can create/update tasks but not delete them.
   tasks: { DEVELOPER: false },
+  // Leave types + holidays are HR/SUPER_ADMIN only — already enforced by write,
+  // but explicitly deny here too.
+  leave_types: { FINANCE: false, PM: false, DEVELOPER: false, GUEST: false },
+  holidays: { FINANCE: false, PM: false, DEVELOPER: false, GUEST: false },
 };
 
 // ---------------------------------------------------------------------------
