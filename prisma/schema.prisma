@@ -1,4 +1,12 @@
 // Prisma schema — Office ERP with user-based dynamic columns for all modules
+//
+// v3 — adds:
+//   * Authentication fields on User (passwordHash, twoFactorSecret,
+//     twoFactorEnabled, lastLoginAt) for cookie-based JWT session +
+//     TOTP 2FA per ERP guideline section 4.
+//   * Attendance / Leave / Holiday / LeaveBalance entities for Wave-1
+//     office workflows (modules #33–#44, #36).
+//   * CsvImportJob to track bulk import progress.
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,18 +21,27 @@ datasource db {
 // -----------------------------------------------------------------------------
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  role      String   @default("DEVELOPER") // SUPER_ADMIN | FINANCE | HR | PM | DEVELOPER | GUEST
-  status    String   @default("ACTIVE")   // ACTIVE | SUSPENDED
-  avatarUrl String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  email           String   @unique
+  name            String
+  role            String   @default("DEVELOPER") // SUPER_ADMIN | FINANCE | HR | PM | DEVELOPER | GUEST
+  status          String   @default("ACTIVE")    // ACTIVE | SUSPENDED
+  avatarUrl       String?
+  // Authentication (cookie-based JWT session)
+  passwordHash    String?
+  twoFactorSecret String?  // base32 TOTP secret, encrypted at app layer
+  twoFactorEnabled Boolean @default(false)
+  lastLoginAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   viewPreferences UserViewPreference[]
-  viewPresets    ViewPreset[]
+  viewPresets     ViewPreset[]
   auditLogs       AuditLog[]
+  attendances     Attendance[]
+  leaveApplications      LeaveApplication[]
+  leaveApplicationsResolvedBy LeaveApplication[] @relation("LeaveApprover")
+  csvImports      CsvImportJob[]
 }
 
 /// Registry of every module in the ERP (110 across 10 domains). The dynamic
@@ -68,19 +85,6 @@ model ColumnDefinition {
 }
 
 /// Per-user, per-module persisted column layout (JSON).
-/// `config` shape (v2 — adds customColumns):
-///   {
-///     "visible": ["fullName","email", ...],
-///     "order":   ["fullName","email", ...],
-///     "widths":  { "fullName": 200, ... },
-///     "pinned":  { "fullName": "left", ... },
-///     "sortBy":  { "id": "fullName", "desc": false } | null,
-///     "filters": { "fullName": "alice", ... },
-///     "density": "comfortable" | "compact",
-///     "customColumns": [{ "key": "c_annual", "label": "Annual", "type": "currency",
-///                          "formula": "{{baseSalary}} * 12", "defaultWidth": 160,
-///                          "visibleByDefault": true, "pinSide": "none", "createdAt": 0 }]
-///   }
 model UserViewPreference {
   id         String   @id @default(cuid())
   userId     String
@@ -120,8 +124,8 @@ model ViewPreset {
 model AuditLog {
   id        String   @id @default(cuid())
   userId    String
-  action    String   // e.g. view_pref_saved, view_pref_reset, row_created, row_updated, row_deleted
-  entity    String   // e.g. "module:employees"
+  action    String   // e.g. view_pref_saved, row_created, leave_applied, leave_approved
+  entity    String   // e.g. "module:employees" or "leave:appl_xxx"
   entityId  String?
   before    String?
   after     String?
@@ -222,7 +226,7 @@ model Task {
   priority      String   @default("Medium") // Low | Medium | High | Critical
   assigneeName  String
   estimateHours Decimal @default(0)
-  actualHours   Decimal @default(0)
+  actualHours   Decimal  @default(0)
   dueDate       DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -246,4 +250,161 @@ model Timesheet {
   updatedAt   DateTime @updatedAt
   isDeleted   Boolean  @default(false)
   activeStatus Boolean  @default(true)
+}
+
+// -----------------------------------------------------------------------------
+// Module #33 Daily Office/Remote Check-In & Check-Out
+// Module #34 Late Arrival & Early Departure Tracker
+// Module #43 Overtime & Weekend Work Log
+// Module #44 Monthly Attendance Summary (feeds Payroll)
+//
+// One row per user per day. Records clock-in, clock-out, breaks, overtime,
+// work mode (office/WFH), and audit columns.
+// -----------------------------------------------------------------------------
+
+model Attendance {
+  id           String   @id @default(cuid())
+  userId       String
+  employeeCode String
+  entryDate    DateTime             // the calendar day (yyyy-mm-dd 00:00:00 UTC)
+  checkInAt    DateTime?
+  checkOutAt   DateTime?
+  mode         String   @default("OFFICE") // OFFICE | WFH | WEEKEND | LEAVE | HOLIDAY | ABSENT
+  status       String   @default("OPEN")  // OPEN | CLOSED | LATE | EARLY_DEPARTURE | MISSED
+  workHours    Decimal  @default(0)        // computed on checkout: (out - in) - breaks
+  breakMinutes Int      @default(0)
+  overtimeMinutes Int   @default(0)
+  lateMinutes  Int      @default(0)
+  earlyMinutes Int      @default(0)
+  notes        String?
+  latitude     String?  // optional geo on mobile check-in
+  longitude    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  isDeleted    Boolean  @default(false)
+  activeStatus Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entryDate])
+  @@index([entryDate])
+  @@index([userId, entryDate])
+  @@index([employeeCode, entryDate])
+}
+
+// -----------------------------------------------------------------------------
+// Module #36 Leave Policy & Annual Accrual Engine (Casual, Sick, Annual)
+// Module #37 Leave Application & Manager Approval Queue
+// -----------------------------------------------------------------------------
+
+model LeaveType {
+  id            String   @id @default(cuid())
+  key           String   @unique // "casual" | "sick" | "annual" | "unpaid" | "maternity" | "paternity"
+  name          String
+  color         String   @default("slate")  // tailwind color name for badges
+  defaultAnnualAllowance Int  @default(0)   // days per year
+  carryForward Boolean  @default(true)
+  encashable    Boolean  @default(false)
+  requiresDoc   Boolean  @default(false)    // medical certificate required?
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  balances LeaveBalance[]
+}
+
+/// Per-employee per-year leave balance, per leave type. Driven by accrual
+/// engine on the 1st of every month (Casual/Annual accrue pro-rata; Sick
+/// resets per year per office policy).
+model LeaveBalance {
+  id            String   @id @default(cuid())
+  employeeCode  String
+  userId        String?
+  leaveTypeId   String
+  leaveTypeKey  String              // denormalised for fast lookup
+  year          Int                 // e.g. 2026
+  accruedDays   Decimal  @default(0)
+  usedDays      Decimal  @default(0)
+  carriedForwardDays Decimal @default(0)
+  encashedDays  Decimal  @default(0)
+  pendingDays   Decimal  @default(0) // in-flight applications not yet approved
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeCode, leaveTypeKey, year])
+  @@index([employeeCode, year])
+}
+
+model LeaveApplication {
+  id            String   @id @default(cuid())
+  applicationCode String @unique // "LV-2026-0001"
+  employeeCode  String
+  userId        String
+  leaveTypeKey  String             // "casual" | "sick" | "annual" ...
+  startDate     DateTime
+  endDate       DateTime
+  days          Decimal             // computed
+  reason        String?
+  status        String   @default("PENDING") // PENDING | APPROVED | REJECTED | CANCELLED | WITHDRAWN
+  approverId    String?             // user id of the manager
+  approverNote  String?
+  appliedAt     DateTime @default(now())
+  decidedAt     DateTime?
+  attachments   String?             // JSON array of uploaded file URLs
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  isDeleted     Boolean  @default(false)
+  activeStatus   Boolean  @default(true)
+
+  user         User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  approver     User? @relation("LeaveApprover", fields: [approverId], references: [id])
+
+  @@index([userId, status])
+  @@index([employeeCode, status])
+  @@index([status, appliedAt])
+}
+
+// -----------------------------------------------------------------------------
+// Module #38 Team Absence & Public Holiday Calendar
+// -----------------------------------------------------------------------------
+
+model Holiday {
+  id          String   @id @default(cuid())
+  holidayDate DateTime
+  name        String
+  type        String   @default("PUBLIC") // PUBLIC | OFFICE | HALF_DAY
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([holidayDate])
+  @@index([holidayDate])
+}
+
+// -----------------------------------------------------------------------------
+// Module #107 Bulk CSV/Excel Import & Export Engine
+// -----------------------------------------------------------------------------
+
+model CsvImportJob {
+  id          String   @id @default(cuid())
+  userId      String
+  moduleKey   String
+  fileName    String
+  fileType    String   @default("csv") // csv | xlsx
+  totalRows   Int      @default(0)
+  importedRows Int     @default(0)
+  errorRows   Int      @default(0)
+  errors      String?  // JSON array of { row: number, message: string }
+  dryRun      Boolean  @default(false)
+  status      String   @default("DONE") // DONE | FAILED | DRY_RUN
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([moduleKey, createdAt])
 }
