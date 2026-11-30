@@ -135,6 +135,8 @@ function RowActions({
   onDelete?: (row: Record<string, unknown>) => void;
 }) {
   const [open, setOpen] = React.useState(false);
+  // Only render the dropdown if at least one action is available — otherwise
+  // the cell is empty but still occupies its pinned width to keep alignment.
   if (!onEdit && !onDelete) return <span className="text-muted-foreground/30">—</span>;
   const isSample = row._isSample === true;
   return (
@@ -191,6 +193,7 @@ function useCustomColumnValues(
         try {
           augmented[cc.key] = evalFormula(cc.formula, row);
         } catch (e) {
+          // Surface a tiny inline error so the user can see which column blew up.
           augmented[cc.key] = e instanceof FormulaError ? `#ERR: ${e.message}` : "#ERR";
         }
       }
@@ -222,6 +225,7 @@ export function DynamicDataTable({
     return m;
   }, [columns]);
 
+  // ordered keys: visible first (in user order), then hidden ones omitted.
   const orderedVisibleKeys = React.useMemo(() => {
     const known = new Set(columns.map((c) => c.key));
     const ord = config.order.filter((k) => known.has(k) && visibleSet.has(k));
@@ -231,6 +235,8 @@ export function DynamicDataTable({
     return ord;
   }, [config.order, visibleSet, columns]);
 
+  // Compute custom column values for every row up-front so sorting/filtering
+  // on those columns works correctly.
   const augmentedRows = useCustomColumnValues(rows, config.customColumns ?? []);
 
   const [sorting, setSorting] = React.useState<SortingState>(
@@ -243,6 +249,7 @@ export function DynamicDataTable({
   });
   const [filterValues, setFilterValues] = React.useState<Record<string, string>>(config.filters ?? {});
 
+  // Sync external config changes (e.g. customizer edits, reset).
   React.useEffect(() => {
     setSorting(config.sortBy ? [config.sortBy] : []);
   }, [config.sortBy]);
@@ -260,6 +267,7 @@ export function DynamicDataTable({
   const colVisibility: VisibilityState = React.useMemo(() => {
     const v: Record<string, boolean> = {};
     for (const c of columns) v[c.key] = visibleSet.has(c.key);
+    // The row-actions column is always visible (it's not a "data" column).
     v.__row_actions__ = true;
     return v;
   }, [columns, visibleSet]);
@@ -293,6 +301,7 @@ export function DynamicDataTable({
         },
       };
     });
+    // Pinned-right row-actions column — Edit / Delete via dropdown.
     if (onEditRow || onDeleteRow) {
       base.push({
         id: "__row_actions__",
@@ -324,6 +333,7 @@ export function DynamicDataTable({
       if (p === "left") left.push(k);
       else if (p === "right") right.push(k);
     }
+    // The row-actions column is always pinned to the right edge.
     if ((onEditRow || onDeleteRow) && !right.includes("__row_actions__")) {
       right.push("__row_actions__");
     }
@@ -355,6 +365,7 @@ export function DynamicDataTable({
     getFilteredRowModel: getFilteredRowModel(),
   });
 
+  // ---- Bulk column-toggle dropdown ----
   const toggleAllVisible = (visible: boolean) => {
     for (const c of columns) onToggleVisible(c.key, visible);
   };
@@ -382,6 +393,7 @@ export function DynamicDataTable({
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
+          {/* Bulk quick-toggle dropdown */}
           <DropdownMenu open={bulkOpen} onOpenChange={setBulkOpen}>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="h-8 px-2" title="Quick column toggle">
@@ -477,6 +489,8 @@ export function DynamicDataTable({
                     >
                       <div className="flex items-center justify-between gap-1">
                         {h.isPlaceholder ? null : h.column.id === "__row_actions__" ? (
+                          // The actions column just renders its header label;
+                          // no sort, no per-column dropdown, no resize handle.
                           flexRender(h.column.columnDef.header, h.getContext())
                         ) : (
                           <>
@@ -495,6 +509,7 @@ export function DynamicDataTable({
                                 : <ChevronsUpDown className="h-3 w-3 text-muted-foreground/50" />
                               )}
                             </button>
+                            {/* Per-column dropdown for quick pin/hide/reset width */}
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <button
@@ -545,6 +560,7 @@ export function DynamicDataTable({
                           </>
                         )}
                       </div>
+                      {/* Resize handle — hidden for the actions column */}
                       {h.column.id !== "__row_actions__" && (
                         <div
                           onPointerDown={h.getResizeHandler()}
@@ -607,7 +623,7 @@ export function DynamicDataTable({
       </div>
 
       <div className="text-xs text-muted-foreground">
-        Drag the right edge of any column header to resize. Double-click to reset to default width. Click a header to sort. Hover a header and click the ⋮ icon for quick pin/hide/reset. Toggle visibility and reorder via the "Customize columns" dialog.
+        Drag the right edge of any column header to resize. Double-click to reset to default width. Click a header to sort. Hover a header and click the ⋮ icon for quick pin/hide/reset. Toggle visibility and reorder via the “Customize columns” dialog.
       </div>
     </div>
   );
