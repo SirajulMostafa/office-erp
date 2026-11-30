@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserViewConfig, UserMeta, ViewPresetMeta } from "@/lib/types";
 
 // ---- API helpers ----------------------------------------------------------
+// Session cookies are sent automatically — no `x-erp-user-id` header needed.
 const json = (r: Response) => r.json();
-const authHdr = (uid: string | null) => (uid ? { "x-erp-user-id": uid } : {});
+const noHeaders = {} as Record<string, string>;
 
 // ---- Queries --------------------------------------------------------------
 
@@ -32,16 +33,11 @@ export function useColumns(moduleKey: string | null) {
   });
 }
 
-export function useUserPreferences(
-  moduleKey: string | null,
-  userId: string | null,
-) {
+export function useUserPreferences(moduleKey: string | null) {
   return useQuery({
-    queryKey: ["preferences", moduleKey, userId],
+    queryKey: ["preferences", moduleKey],
     queryFn: async () => {
-      const r = await fetch(`/api/preferences?module=${moduleKey}`, {
-        headers: authHdr(userId),
-      });
+      const r = await fetch(`/api/preferences?module=${moduleKey}`, { headers: noHeaders });
       return json(r) as Promise<{
         config: UserViewConfig;
         isDefault: boolean;
@@ -50,123 +46,113 @@ export function useUserPreferences(
         userRole: string;
       }>;
     },
-    enabled: !!moduleKey && !!userId,
+    enabled: !!moduleKey,
     staleTime: 0,
   });
 }
 
-export function useModuleData(
-  moduleKey: string | null,
-  search: string,
-  userId: string | null,
-) {
+export function useModuleData(moduleKey: string | null, search: string) {
   return useQuery({
-    queryKey: ["module-data", moduleKey, search, userId],
+    queryKey: ["module-data", moduleKey, search],
     queryFn: async () => {
       const url = new URL("/api/data/" + moduleKey, window.location.origin);
       if (search) url.searchParams.set("search", search);
-      const r = await fetch(url.toString(), { headers: authHdr(userId) });
+      const r = await fetch(url.toString(), { headers: noHeaders });
       return json(r) as Promise<{ rows: any[]; total: number; user: UserMeta }>;
     },
-    enabled: !!moduleKey && !!userId,
+    enabled: !!moduleKey,
   });
 }
 
-export function useSavePreferences(moduleKey: string | null, userId: string | null) {
+export function useSavePreferences(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (config: Partial<UserViewConfig>) => {
       const r = await fetch(`/api/preferences?module=${moduleKey}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHdr(userId) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
       });
       return json(r);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["preferences", moduleKey, userId] });
+      qc.invalidateQueries({ queryKey: ["preferences", moduleKey] });
     },
   });
 }
 
-export function useResetPreferences(moduleKey: string | null, userId: string | null) {
+export function useResetPreferences(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
       const r = await fetch(`/api/preferences?module=${moduleKey}`, {
         method: "DELETE",
-        headers: authHdr(userId),
       });
       return json(r);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["preferences", moduleKey, userId] });
+      qc.invalidateQueries({ queryKey: ["preferences", moduleKey] });
     },
   });
 }
 
 // ---- View Presets ---------------------------------------------------------
 
-export function usePresets(moduleKey: string | null, userId: string | null) {
+export function usePresets(moduleKey: string | null) {
   return useQuery({
-    queryKey: ["presets", moduleKey, userId],
+    queryKey: ["presets", moduleKey],
     queryFn: async () => {
-      const r = await fetch(`/api/presets?module=${moduleKey}`, {
-        headers: authHdr(userId),
-      });
+      const r = await fetch(`/api/presets?module=${moduleKey}`);
       return json(r) as Promise<{ presets: ViewPresetMeta[] }>;
     },
-    enabled: !!moduleKey && !!userId,
+    enabled: !!moduleKey,
     staleTime: 0,
   });
 }
 
-export function useSavePreset(moduleKey: string | null, userId: string | null) {
+export function useSavePreset(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { name: string; config: UserViewConfig; makeDefault?: boolean }) => {
       const r = await fetch(`/api/presets?module=${moduleKey}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", ...authHdr(userId) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(args),
       });
       return json(r);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["presets", moduleKey, userId] });
+      qc.invalidateQueries({ queryKey: ["presets", moduleKey] });
     },
   });
 }
 
-export function useDeletePreset(moduleKey: string | null, userId: string | null) {
+export function useDeletePreset(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (presetId: string) => {
-      const r = await fetch(`/api/presets?id=${presetId}`, {
-        method: "DELETE",
-        headers: authHdr(userId),
-      });
+      const r = await fetch(`/api/presets?id=${presetId}`, { method: "DELETE" });
       return json(r);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["presets", moduleKey, userId] });
+      qc.invalidateQueries({ queryKey: ["presets", moduleKey] });
     },
   });
 }
 
-export function useSetDefaultPreset(moduleKey: string | null, userId: string | null) {
+export function useSetDefaultPreset(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { presetId: string; makeDefault: boolean }) => {
       const r = await fetch(`/api/presets?id=${args.presetId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHdr(userId) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ makeDefault: args.makeDefault }),
       });
       return json(r);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["presets", moduleKey, userId] });
+      qc.invalidateQueries({ queryKey: ["presets", moduleKey] });
     },
   });
 }
@@ -182,12 +168,14 @@ export function useUsers() {
   });
 }
 
-export function useMe(userId: string | null) {
+export function useMe() {
   return useQuery({
-    queryKey: ["me", userId],
+    queryKey: ["me"],
     queryFn: async () => {
-      const r = await fetch("/api/me", { headers: authHdr(userId) });
-      return json(r) as Promise<{ user: UserMeta | null }>;
+      const r = await fetch("/api/me");
+      return json(r) as Promise<{
+        user: (UserMeta & { twoFactorEnabled?: boolean; lastLoginAt?: string | null }) | null;
+      }>;
     },
     staleTime: 60_000,
   });
@@ -195,13 +183,13 @@ export function useMe(userId: string | null) {
 
 // ---- Row CRUD -------------------------------------------------------------
 
-export function useCreateRow(moduleKey: string | null, userId: string | null) {
+export function useCreateRow(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (row: Record<string, unknown>) => {
       const r = await fetch(`/api/data/${moduleKey}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHdr(userId) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ row }),
       });
       const data = await r.json();
@@ -219,13 +207,13 @@ export function useCreateRow(moduleKey: string | null, userId: string | null) {
   });
 }
 
-export function useUpdateRow(moduleKey: string | null, userId: string | null) {
+export function useUpdateRow(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { rowId: string; row: Record<string, unknown> }) => {
       const r = await fetch(`/api/data/${moduleKey}/${encodeURIComponent(args.rowId)}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHdr(userId) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ row: args.row }),
       });
       const data = await r.json();
@@ -243,13 +231,12 @@ export function useUpdateRow(moduleKey: string | null, userId: string | null) {
   });
 }
 
-export function useDeleteRow(moduleKey: string | null, userId: string | null) {
+export function useDeleteRow(moduleKey: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (rowId: string) => {
       const r = await fetch(`/api/data/${moduleKey}/${encodeURIComponent(rowId)}`, {
         method: "DELETE",
-        headers: authHdr(userId),
       });
       const data = await r.json();
       if (!r.ok) {
@@ -306,30 +293,25 @@ export interface PermissionRow {
   customize_view: boolean;
 }
 
-export function usePermissions(moduleKey: string | null, userId: string | null) {
+export function usePermissions(moduleKey: string | null) {
   return useQuery({
-    queryKey: ["permissions", moduleKey, userId],
+    queryKey: ["permissions", moduleKey],
     queryFn: async () => {
-      const r = await fetch(`/api/permissions?module=${moduleKey}`, {
-        headers: authHdr(userId),
-      });
+      const r = await fetch(`/api/permissions?module=${moduleKey}`);
       return json(r) as Promise<{ module: string; role: string; perms: PermissionRow }>;
     },
-    enabled: !!moduleKey && !!userId,
+    enabled: !!moduleKey,
     staleTime: 30_000,
   });
 }
 
-export function usePermissionsMatrix(userId: string | null) {
+export function usePermissionsMatrix() {
   return useQuery({
-    queryKey: ["permissions-matrix", userId],
+    queryKey: ["permissions-matrix"],
     queryFn: async () => {
-      const r = await fetch(`/api/permissions`, {
-        headers: authHdr(userId),
-      });
+      const r = await fetch(`/api/permissions`);
       return json(r) as Promise<{ role: string; matrix: Record<string, PermissionRow> }>;
     },
-    enabled: !!userId,
     staleTime: 30_000,
   });
 }
@@ -367,5 +349,47 @@ export function useDashboard() {
       return json(r) as Promise<DashboardData>;
     },
     staleTime: 30_000,
+  });
+}
+
+// ---- Auth ----------------------------------------------------------------
+
+/// Calls /api/auth/login and returns the user on success. The session
+/// cookie is set by the server, so subsequent requests are authenticated.
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { email: string; password: string; twoFactorCode?: string }) => {
+      const r = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(args),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        const err = new Error(data.error ?? "Login failed") as Error & { code?: string; status?: number };
+        err.code = data.code;
+        err.status = r.status;
+        throw err;
+      }
+      return data;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const r = await fetch("/api/auth/logout", { method: "POST" });
+      return r.json();
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["me"] });
+      qc.clear();
+    },
   });
 }
