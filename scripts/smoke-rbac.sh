@@ -102,7 +102,7 @@ echo "4.6) DEVELOPER tries to POST tasks (should succeed — developers can subm
 PROJ_ID=$(curl -s "http://localhost:3000/api/data/projects" -H "x-erp-user-id: $USER_SUPER" | jq -r '.rows[0]._rowId')
 STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST "http://localhost:3000/api/data/tasks" \
   -H "Content-Type: application/json" -H "x-erp-user-id: $USER_DEV" \
-  -d "{\"row":{"title":"Dev task","projectId":"$PROJ_ID","assigneeName":"Arnob"}}")
+  -d "{\"row\":{\"title\":\"Dev task\",\"projectId\":\"$PROJ_ID\",\"assigneeName\":\"Arnob\"}}")
 echo "  -> HTTP $STATUS"
 NEW_TASK_ID=$(cat /tmp/resp.json | jq -r '.row._rowId')
 # Clean up
@@ -112,7 +112,7 @@ echo "4.7) DEVELOPER tries to DELETE tasks (should 403 — dev can't delete task
 # Create a task as SUPER_ADMIN first, then try to delete as DEVELOPER.
 NEW_TASK_ID2=$(curl -s -X POST "http://localhost:3000/api/data/tasks" \
   -H "Content-Type: application/json" -H "x-erp-user-id: $USER_SUPER" \
-  -d "{\"row":{"title":"Delete me","projectId":"$PROJ_ID","assigneeName":"Arnob"}}" | jq -r '.row._rowId')
+  -d "{\"row\":{\"title\":\"Delete me\",\"projectId\":\"$PROJ_ID\",\"assigneeName\":\"Arnob\"}}" | jq -r '.row._rowId')
 STATUS=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X DELETE "http://localhost:3000/api/data/tasks/$NEW_TASK_ID2" \
   -H "x-erp-user-id: $USER_DEV")
 echo "  -> HTTP $STATUS (should be 403)"
