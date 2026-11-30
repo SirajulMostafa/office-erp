@@ -150,7 +150,7 @@ async function rowsFor(moduleKey: string, search: string): Promise<Row[]> {
       let n = 1;
       for (let i = 1; i <= 25; i++) {
         const recordId = `${mod.key.toUpperCase().slice(0, 8)}-${String(i).padStart(4, "0")}`;
-        if (existingKeys.has(recordId)) continue;
+        if (existingKeys.has(recordId)) continue; // don't duplicate user rows
         const created = new Date(Date.now() - i * 36 * 3600 * 1000);
         out.push({
           recordId,
